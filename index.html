@@ -4,17 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Colour vision test</title>
-<meta name="claude:search" content="A colour vision screening test made of dot plates, like the Ishihara test, shown one plate per screen in a scrolling, step-by-step flow. You read the number hidden in each circle of coloured dots, type it on a keypad and the page scrolls to the next plate. At the end it grades red-green and blue-yellow plates, tells protan from deutan with split plates, and shows how a plate looks to colour-blind eyes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday, clinical and calm: a screening, not a game
-   IDEA a bound book of dot plates turned one page at a time: each plate owns a full screen, scroll snaps to it
-   PICTURE the plate itself, large, centred in its screen; the intro shows a worked example plate
-   COLOUR neutral white or near-black surround so nothing tints the plates; ink only, colour lives in the dots
-   TYPE Literata 600 for titles and the typed number, Inter for text
-   LAYOUT laptop: plate left, keypad column right, one screen per step; phone: count, plate, keypad stacked to fit one screen */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#ededed);--mut:light-dark(#5f5f5f,#a3a3a3);--line:light-dark(#dedede,#2e2e2e);--pan:light-dark(#f4f4f4,#1c1c1c);--key:light-dark(#ffffff,#242424)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -43,6 +36,7 @@ p{margin:0 0 .8em;max-width:68ch}
 .intro figcaption b{color:var(--ink);font-weight:600}
 .go{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .cue{font-size:14px;color:var(--mut)}
+.intro p.made{font-size:13px;margin:22px 0 0}
 .pl .in{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
 .pl .plate{width:min(100%,78svh);justify-self:center;opacity:.3;transform:scale(.96);transition:opacity .45s ease,transform .45s ease}
 .pl.on .plate{opacity:1;transform:none}
@@ -129,6 +123,7 @@ tr.jump:hover td{background:var(--pan)}
       <li>Answer within a few seconds; if nothing stands out, choose “No number”</li>
     </ul>
     <div class="go"><button class="prim" id="start">Start the test</button><span class="cue">or scroll down. Keys: digits, <kbd>Enter</kbd>, <kbd>N</kbd></span></div>
+    <p class="made">Made by Claude following human instructions</p>
   </div>
   <figure><div class="plate"><canvas id="ex" role="img" aria-label="Example plate showing 74"></canvas></div><figcaption>Example: here you would type <b>74</b></figcaption></figure>
 </div></section>
@@ -381,12 +376,11 @@ document.addEventListener('keydown',e=>{
 let rt;const sizeRO=new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{paint($('ex'),ex);for(const j of near)paint($('p'+j).querySelector('canvas'),plates[j]);for(const c of $('tb').querySelectorAll('canvas'))paint(c,plates[+c.dataset.j]);drawSims()},80)});
 sizeRO.observe(document.body);
 
-window.claude?.hot?.snapshot?.(()=>({seed:st.seed,i:st.i,ans:st.ans}));
 const boot=d=>{
   start(d&&d.seed?d:null);paint($('ex'),ex);
   if(st.i>0)requestAnimationFrame(()=>(st.i>=N?$('res'):$('p'+st.i)).scrollIntoView({block:'start'}));
 };
-window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+boot({});
 }
 </script>
 </body>
