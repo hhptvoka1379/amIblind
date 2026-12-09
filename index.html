@@ -116,7 +116,7 @@ tr.jump:hover td{background:var(--pan)}
 <section class="step intro" id="intro"><div class="in">
   <div>
     <h1>Colour vision test</h1>
-    <p>Fourteen plates, one screen each. Type the number hidden in the dots and the next plate scrolls into view.</p>
+    <p>Fifteen plates, one screen each. Type the number hidden in the dots and the next plate scrolls into view.</p>
     <ul>
       <li>Screen at full brightness</li>
       <li>Night Shift, True Tone and blue-light filters off</li>
@@ -149,11 +149,11 @@ tr.jump:hover td{background:var(--pan)}
   <p>Each plate hides a figure that differs from its background in only one cone type. Brightness varies from dot to dot, so only colour gives the figure away. If the cone that carries the difference is missing or shifted, the figure melts into the background. Below is one split plate drawn as it looks to a normal, a protan and a deutan eye.</p>
   <div class="sims" id="sims"></div>
   <div class="cols">
-    <div><h3>Red-green plates</h3><p>Eight plates whose figure differs only for long-wave (L, “red”) cones or only for medium-wave (M, “green”) cones, with contrast falling from 18% to 3%. Missing the strong ones points to a strong deficiency; missing only fainter ones to a mild one. Red-green deficiency affects about 1 in 12 men and 1 in 200 women of European ancestry.</p></div>
-    <div><h3>Split plates</h3><p>Two digits side by side: the left changes only L cones, the right only M cones. A protan eye loses the left digit and keeps the right; a deutan eye does the opposite, as in the plates above. Deutan deficiency is the most common kind, about 6% of men, against about 2% for protan.</p></div>
+    <div><h3>Red-green plates</h3><p>Eight plates whose figure differs only for long-wave (L, “red”) cones or only for medium-wave (M, “green”) cones, at 40, 25, 19 and 14% contrast. Missing the strong ones points to a strong deficiency; missing only fainter ones to a mild one. Red-green deficiency affects about 1 in 12 men and 1 in 200 women of European ancestry.</p></div>
+    <div><h3>Split plates</h3><p>Two digits side by side: the left raises only the L-cone signal, the right lowers only the M-cone signal by the same ratio. A protan eye loses the left digit and keeps the right; a deutan eye does the opposite, as in the plates above. Deutan deficiency is the most common kind, about 6% of men, against about 2% for protan.</p></div>
     <div><h3>Blue-yellow plates</h3><p>The figure differs only for short-wave (S, “blue”) cones. Inherited tritan deficiency is rare, about 1 in 10,000, but it can be acquired with age, cataract or some eye diseases.</p></div>
   </div>
-  <p class="note">Each test draws 14 plates: 2 controls everyone should read, 8 red-green plates at falling contrast, 2 split plates that tell protan from deutan, and 2 blue-yellow plates. Numbers change on every retake. Contrast is the change in the one cone type the figure targets.</p>
+  <p class="note">Each test draws 15 plates: 2 controls everyone should read, 8 red-green plates at falling contrast, 2 split plates that tell protan from deutan, 2 blue-yellow plates and 1 blank plate that checks for guessing. Numbers change on every retake and never repeat within one. Contrast is the multiplicative ratio in the one cone type the figure targets.</p>
 </div></section>
 </main>
 
@@ -167,12 +167,15 @@ const lin=x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4};
 const gam=x=>{x=Math.min(1,Math.max(0,x));return Math.round(255*(x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055))};
 const hexLms=h=>mul(A,[1,3,5].map(i=>lin(parseInt(h.substr(i,2),16))));
 const css=v=>'rgb('+mul(B,v).map(gam).join(',')+')';
-// dichromat simulation (Viénot, Brettel & Mollon 1999)
-const SIM={n:v=>v,p:v=>[2.02344*v[1]-2.52581*v[2],v[1],v[2]],d:v=>[v[0],.494207*v[0]+1.24827*v[2],v[2]]};
+// dichromat simulation (Viénot, Brettel & Mollon 1999 for P/D; Brettel 1997 two-plane for T)
+const SIM={n:v=>v,p:v=>[2.02344*v[1]-2.52581*v[2],v[1],v[2]],d:v=>[v[0],.494207*v[0]+1.24827*v[2],v[2]],t:v=>[v[0],v[1],34.4782*v[0]-65.5178*v[1]<=0?-.182032*v[0]+.394676*v[1]:-.170651*v[0]+.373049*v[1]]};
+const SIM_PARAM=new URLSearchParams(location.search).get('sim');
+const DEF_SIM=SIM[SIM_PARAM]?SIM_PARAM:'n';
 const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 
-const RG=hexLms('#b09c62'),TR=hexLms('#a6a272');
-const DIG='2345689';
+// warm stone-sand base (#8e846d): natural dot-plate look with full +-25% brightness noise & zero sRGB clipping
+const BASE=hexLms('#8e846d');
+const DIG='234579';
 
 function dots(seed){
   const r=rng(seed),out=[],grid=new Map(),C=.12,gap=.005;
@@ -189,36 +192,48 @@ function dots(seed){
   return out;
 }
 
+// open-aperture stroke digits in a 100 x 150 box, so 5/6, 3/8 and 9/8 cannot merge once broken into dots
+function glyph(g,d,cx,cy,s){
+  const P=Math.PI;g.save();g.translate(cx-50*s,cy-75*s);g.scale(s,s);g.lineWidth=24;g.lineCap='round';g.lineJoin='round';g.beginPath();
+  if(d==='2'){g.arc(50,46,36,P,P*2.25);g.lineTo(14,146);g.lineTo(90,146)}
+  else if(d==='3'){g.arc(48,40,32,P*1.1,P*2.5);g.arc(48,107,37,P*1.5,P*2.9)}
+  else if(d==='4'){g.moveTo(24,4);g.lineTo(12,100);g.lineTo(92,100);g.moveTo(68,42);g.lineTo(68,148)}
+  else if(d==='5'){g.moveTo(86,6);g.lineTo(24,6);g.lineTo(20,64);g.arc(50,102,40,P*1.25,P*2.75)}
+  else if(d==='7'){g.moveTo(8,6);g.lineTo(92,6);g.lineTo(40,148)}
+  else if(d==='9'){g.arc(50,48,36,0,P*2);g.moveTo(86,48);g.quadraticCurveTo(88,140,26,146)}
+  g.stroke();g.restore();
+}
+
 function mask(pl){
   const N=300,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d',{willReadFrequently:true});
-  g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
-  const put=(t,x,col,size)=>{g.save();g.translate(x,N/2);g.scale(1,1.3);g.font='400 '+size+'px Arial,"Helvetica Neue",Helvetica,sans-serif';g.fillStyle=g.strokeStyle=col;g.lineWidth=size*.075;g.fillText(t,0,size*.03);g.strokeText(t,0,size*.03);g.restore()};
-  if(pl.num.length>1){put(pl.num[0],N/2-56,pl.k==='x'?'#f00':'#f00',170);put(pl.num[1],N/2+56,pl.k==='x'?'#0f0':'#f00',170)}
-  else put(pl.num,N/2,'#f00',190);
+  if(pl.num.length>1){g.strokeStyle='#f00';glyph(g,pl.num[0],N/2-58,N/2,1.05);g.strokeStyle=pl.k==='x'?'#0f0':'#f00';glyph(g,pl.num[1],N/2+58,N/2,1.05)}
+  else if(pl.num){g.strokeStyle='#f00';glyph(g,pl.num,N/2,N/2,1.3)}
   const d=g.getImageData(0,0,N,N).data;
   return(x,y)=>{const i=Math.round((x+1)/2*(N-1)),j=Math.round((y+1)/2*(N-1));if(i<0||j<0||i>=N||j>=N)return 0;const o=(j*N+i)*4;return d[o]>128?1:d[o+1]>128?2:0};
 }
 
 function build(pl){
   if(pl.cache)return pl.cache;
-  const r=rng(pl.seed*7+3),m=mask(pl),sg=r()<.5?-1:1;
+  const r=rng(pl.seed*7+3),m=mask(pl),X=pl.k==='x',T=pl.k==='t';pl.clip=0;
   pl.cache=dots(pl.seed).map(([x,y,rad])=>{
     let n=0,n2=0;for(const[dx,dy]of[[0,0],[.5,0],[-.5,0],[0,.5],[0,-.5]]){const v=m(x+dx*rad,y+dy*rad);if(v){n++;if(v===2)n2++}}
-    const fig=n>=3?(n2*2>n?2:1):0;
-    const base=pl.k==='t'?TR:RG,X=pl.k==='x',k=X?.64+r()*.06:.78+r()*.32;
-    let v=pl.k==='t'?[base[0]*(1+(r()-.5)*.05),base[1],base[2]*(.9+r()*.2)]:[base[0],base[1],base[2]*(X?.95+r()*.1:.8+r()*.4)];
+    const fig=n>=3?(n2*2>n?2:1):0,k=.75+r()*.5;
+    let v=T?[BASE[0]*(1+(r()-.5)*.06),BASE[1]*(1+(r()-.5)*.06),BASE[2]]:[BASE[0],BASE[1],BASE[2]*(X?.95+r()*.1:.8+r()*.4)];
     v=v.map(z=>z*k);
     if(fig){
-      const ch=pl.k==='p'||(pl.k==='x'&&fig===1)?0:pl.k==='d'||pl.k==='x'?1:pl.k==='t'?2:-1;
-      if(ch>=0)v[ch]*=1+(pl.k==='t'||(X&&ch===0)?1:X?-1:sg)*pl.c;
-      else v=[v[0]*1.12*.62,v[1]*.98*.62,v[2]*1.5*.62];
+      if(pl.k==='c')v=[v[0]*.52,v[1]*.52,v[2]*1.15];
+      else if(pl.k==='p'){if(pl.sg>0)v[0]*=1+pl.c;else v[0]/=1+pl.c}
+      else if(pl.k==='d'){if(pl.sg>0)v[1]*=1+pl.c;else v[1]/=1+pl.c}
+      else if(pl.k==='t')v[2]*=1+pl.c;
+      else if(X){if(fig===1)v[0]*=1+pl.c;else v[1]/=1+pl.c}
     }
+    if(mul(B,v).some(z=>z<0||z>1))pl.clip++;
     return[x,y,rad,v];
   });
   return pl.cache;
 }
 
-function draw(cv,pl,sim='n'){
+function draw(cv,pl,sim=DEF_SIM){
   const w=cv.clientWidth;if(!w)return;const dpr=Math.min(2,window.devicePixelRatio||1),S=Math.round(w*dpr);
   if(cv.width!==S){cv.width=cv.height=S}
   const g=cv.getContext('2d'),h=S/2,f=SIM[sim];
@@ -227,12 +242,14 @@ function draw(cv,pl,sim='n'){
 }
 
 function makePlates(seed){
-  const r=rng(seed),d=()=>DIG[Math.floor(r()*DIG.length)],two=()=>{let a=d(),b=d();return a+b},
-  spec=[['c',0,2],['p',.18,2],['d',.18,2],['x',.5],['p',.09,1],['d',.09,2],['t',.7,2],['p',.05,2],['d',.05,1],['c',0,1],['x',.32],['t',.35,1],['p',.03,2],['d',.03,2]];
-  return spec.map(([k,c,len],i)=>{
-    const pl={k,c,seed:seed+i*101+1};
-    if(k==='x'){pl.a=d();do pl.b=d();while(pl.b===pl.a);pl.num=pl.a+pl.b}
-    else pl.num=len===2?two():d();
+  const r=rng(seed),pool=[];
+  for(const a of DIG)for(const b of DIG)if(a!==b)pool.push(a+b);
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+  const spec=[['c',0,1],['p',.4,1],['d',.4,-1],['x',.41,-1],['p',.25,-1],['d',.25,1],['t',1.6,1],['b',0,1],['p',.19,1],['d',.19,-1],['c',0,1],['x',.34,-1],['t',.6,1],['p',.14,-1],['d',.14,1]];
+  return spec.map(([k,c,sg],i)=>{
+    const pl={k,c,sg,seed:seed+i*101+1};
+    pl.num=k==='b'?'':pool.pop();
+    if(k==='x'){pl.a=pl.num[0];pl.b=pl.num[1]}
     return pl;
   });
 }
@@ -242,60 +259,90 @@ function seen(pl,a){
   return{ok:a===pl.num,L:a.includes(pl.a),R:a.includes(pl.b)};
 }
 const SEV=['none','borderline','mild','moderate','strong'];
-const sevOf=(c,k)=>k==='t'?(c>=.7?4:2):k==='x'?(c>=.4?4:3):c>=.12?4:c>=.07?3:c>=.04?2:1;
 const cap=t=>t[0].toUpperCase()+t.slice(1);
 
 function results(){
-  const tally={c:[0,0],rg:[0,0],x:[0,0],t:[0,0]};let rg=0,tw=0,sp=0,sd=0,sb=0;
+  const tally={c:[0,0],rg:[0,0],x:[0,0],t:[0,0],b:[0,0]},tiers={},ch={p:{},d:{}};
+  let sp=0,sd=0,sb=0,mpStrong=0,mdStrong=0,xStrongOk=true,xFaintDir='',guess='';
+  const twMiss=[];
   const rows=plates.map((pl,j)=>{
     const a=st.ans[j]??'',s=seen(pl,a);let res=s.ok?'Seen':'Missed';
     const g=pl.k==='p'||pl.k==='d'?'rg':pl.k;
     tally[g][1]++;if(s.ok)tally[g][0]++;
-    if(pl.k==='x'){
-      if(!s.ok)rg=Math.max(rg,sevOf(pl.c,'x'));
-      if(s.R&&!s.L){sp++;res='Right digit only (protan pattern)'}
-      else if(s.L&&!s.R){sd++;res='Left digit only (deutan pattern)'}
+    if(pl.k==='b'){res=s.ok?'Correct, no number':'Reported a number';if(!s.ok)guess=a}
+    else if(pl.k==='x'){
+      if(pl.c>=.4)xStrongOk=s.ok;
+      if(s.R&&!s.L){sp++;res='Right digit only (protan pattern)';if(pl.c<.4)xFaintDir='p'}
+      else if(s.L&&!s.R){sd++;res='Left digit only (deutan pattern)';if(pl.c<.4)xFaintDir='d'}
       else if(!s.L&&!s.R)sb++;
-    }else if(!s.ok&&g==='rg')rg=Math.max(rg,sevOf(pl.c,'rg'));
-    else if(!s.ok&&g==='t')tw=Math.max(tw,sevOf(pl.c,'t'));
+    }else if(g==='rg'){
+      const t=tiers[pl.c]||(tiers[pl.c]=[0,0]);t[1]++;
+      if(!s.ok){t[0]++;ch[pl.k][pl.c]=1;if(pl.c>=.4){if(pl.k==='p')mpStrong++;else mdStrong++}}
+    }else if(!s.ok&&g==='t')twMiss.push(pl.c);
     return{pl,a,res,j};
   });
-  const ctrlMiss=tally.c[1]-tally.c[0],type=sp>sd?'p':sd>sp?'d':'';
+  const ctrlMiss=tally.c[1]-tally.c[0],rgMiss=tally.rg[1]-tally.rg[0],xMiss=tally.x[1]-tally.x[0];
+  const m40=(tiers[.4]||[0])[0],m25=(tiers[.25]||[0])[0],m19=(tiers[.19]||[0])[0],m14=(tiers[.14]||[0])[0];
+  const chSev=m=>m[.4]&&m[.25]&&(m[.19]||m[.14])?(xMiss>=1||rgMiss>=5?4:3):m[.25]&&m[.19]&&m[.14]?3:m[.19]&&m[.14]?2:0;
+  let rg=Math.max(chSev(ch.p),chSev(ch.d));
+  if((m40===2&&rgMiss>=4)||(xMiss===2&&rgMiss>=3)||(m40>=1&&xMiss>=1&&rgMiss>=4))rg=Math.max(rg,4);
+  else if((m40+m25>=2&&rgMiss>=4)||(m25===2&&m19+m14>=2)||(xMiss>=1&&rgMiss>=3))rg=Math.max(rg,3);
+  else if(rgMiss>=4||(m19+m14>=3)||(m19===2&&m14>=1))rg=Math.max(rg,2);
+  else if(rgMiss>=1||xMiss>=1)rg=Math.max(rg,1);
+
+  // Type comes ONLY from the 40% plates and the split plates, never from faint 14-25% plates
+  let type='';
+  if(rg>=2){
+    const pE=mpStrong+2*sp,dE=mdStrong+2*sd;
+    if(sp>=2&&sd===0)type='p';
+    else if(sd>=2&&sp===0)type='d';
+    else if(xStrongOk&&xFaintDir&&pE!==dE)type=pE>dE?'p':'d';
+    else if(pE-dE>=2)type='p';
+    else if(dE-pE>=2)type='d';
+  }
+  const tw=twMiss.length>=2?4:(twMiss.length===1&&twMiss[0]<1?2:0);
+
   let title,text=[];
-  if(rg<=1&&!tw){
-    title='No colour vision deficiency detected';
-    text.push(rg===1?'You missed only the faintest red-green plate. That is common with normal colour vision on an ordinary screen.':'You read every red-green, split and blue-yellow plate, including the faintest ones.');
+  if(ctrlMiss>1||(ctrlMiss===1&&(rg>=2||tw>=4))){
+    title='Results unreliable: retake the test';
+    text.push('You missed '+(ctrlMiss>1?'both control plates':'a control plate')+(rg>=1||twMiss.length?' alongside other plates':'')+', so this run is not reliable. Check screen brightness and filters, then take it again.');
   }else if(rg>=2){
     const nm=type==='p'?'protan (red-weak)':type==='d'?'deutan (green-weak)':'red-green';
     title=cap(SEV[rg])+' '+nm+' deficiency likely';
-    text.push(rg===4?'You missed strong plates that people with normal colour vision read easily. This pattern fits '+(type==='p'?'protanopia or strong protanomaly':type==='d'?'deuteranopia or strong deuteranomaly':'a strong red-green deficiency')+'.':
-      'You read the strong plates but lost fainter ones. This pattern fits '+(type==='p'?'protanomaly':type==='d'?'deuteranomaly':'an anomalous red-green deficiency')+', the milder and more common form.');
-    if(type)text.push('On the split plates you saw only the '+(type==='p'?'right digit, which protans keep and deutans lose':'left digit, which deutans keep and protans lose')+'.');
-    else text.push(sb?'You lost both digits on a split plate, so the type is unclear.':'You read both digits on the split plates, so the type is unclear. Mild deficiencies often keep both.');
-    if(tw)text.push('You also missed a blue-yellow plate; a red-green deficiency can make those harder on screen.');
-  }else{
+    text.push(rg===4?'You consistently missed strong plates that people with normal colour vision read easily. This pattern fits '+(type==='p'?'protanopia or strong protanomaly':type==='d'?'deuteranopia or strong deuteranomaly':'a strong red-green deficiency')+'.':
+      'You read the strong plates but consistently lost fainter ones. This pattern fits '+(type==='p'?'protanomaly':type==='d'?'deuteranomaly':'an anomalous red-green deficiency')+', the milder and more common form.');
+    if(type)text.push('On the 40% and split plates, your pattern points to '+(type==='p'?'long-wave (L / protan) loss: you kept the right digit on split plates':'medium-wave (M / deutan) loss: you kept the left digit on split plates')+'.');
+    else{const lean=Object.keys(ch.p).length&&!Object.keys(ch.d).length?'p':Object.keys(ch.d).length&&!Object.keys(ch.p).length?'d':'';
+      text.push(sb?'You lost both digits on a split plate, so the type is unclear.':lean?'All your red-green misses were on '+(lean==='p'?'red (L-cone) plates, which leans protan':'green (M-cone) plates, which leans deutan')+', but faint plates alone cannot confirm the type.':'The 40% and split plates did not give a consistent protan or deutan signal, so the type is unclear.')}
+    if(tw>=4)text.push('You also missed both blue-yellow plates; a red-green deficiency or warm screen filter can make those harder on screen.');
+  }else if(tw>=2){
     title=tw>=4?'Possible blue-yellow (tritan) deficiency':'Possible mild blue-yellow weakness';
-    text.push('Your red-green plates were fine, but you missed '+(tw>=4?'the strong':'the fainter')+' blue-yellow plate. Warm screen filters such as Night Shift are the most common cause, so retake with them off before reading much into it.');
+    text.push('Your red-green plates were fine, but you missed '+(tw>=4?'both blue-yellow plates':'the fainter (+60%) blue-yellow plate')+'. Warm screen filters such as Night Shift or True Tone are the most common cause, so retake with them off before reading much into it.');
+  }else if(ctrlMiss===1){
+    title='Results uncertain: missed a control plate';
+    text.push('You read the colour plates well, but missed one control plate. Everyone should read both controls, so check your screen and retake to be sure.');
+  }else{
+    title='No colour vision deficiency detected';
+    text.push((rg===1||twMiss.length>0)?'You read the test reliably with only an isolated or faint borderline miss, which happens with normal colour vision on ordinary screens.':'You read every red-green, split and blue-yellow plate, including the faintest ones.');
   }
-  if(ctrlMiss>1){title='Results unreliable: retake the test';text=[]}
-  if(ctrlMiss)text.push('You missed '+(ctrlMiss>1?'both control plates':'a control plate')+'. Everyone should read these, so check the screen settings and take it again.');
+  if(guess)text.push('On the blank plate, which has no number, you entered '+guess+'. Some answers may be guesses, so treat a borderline result with caution.');
   $('vt').textContent=title;
   $('vx').innerHTML=text.map(t=>'<p>'+t+'</p>').join('');
-  const BARS=[['c','Control plates'],['rg','Red-green plates'],['x','Split plates, both digits'],['t','Blue-yellow plates']];
+  const BARS=[['c','Control plates'],['rg','Red-green plates'],['x','Split plates, both digits'],['t','Blue-yellow plates'],['b','Blank plate left blank']];
   $('bars').innerHTML=BARS.map(([k,n])=>{const[a,b]=tally[k];return'<div class="bar"><b>'+n+'</b><span>'+a+' of '+b+'</span><div class="tr"><i style="width:'+(b?a/b*100:0)+'%"></i></div></div>'}).join('');
-  const pct=pl=>pl.k==='c'?'high':Math.round(pl.c*100)+'%';
-  $('tb').innerHTML=rows.map(r=>'<tr class="jump" data-j="'+r.j+'" title="Go back to plate '+(r.j+1)+'"><td class="n">'+(r.j+1)+'</td><td><canvas data-j="'+r.j+'" aria-hidden="true"></canvas></td><td>'+NAME[r.pl.k]+'</td><td class="n">'+pct(r.pl)+'</td><td class="n">'+r.pl.num+'</td><td class="n">'+(r.a||'none')+'</td><td class="'+(r.res==='Seen'?'':'miss')+'">'+r.res+'</td></tr>').join('');
+  const pct=pl=>pl.k==='c'?'high':pl.k==='b'?'none':Math.round(pl.c*100)+'%';
+  $('tb').innerHTML=rows.map(r=>'<tr class="jump" data-j="'+r.j+'" title="Go back to plate '+(r.j+1)+'"><td class="n">'+(r.j+1)+'</td><td><canvas data-j="'+r.j+'" aria-hidden="true"></canvas></td><td>'+NAME[r.pl.k]+'</td><td class="n">'+pct(r.pl)+'</td><td class="n">'+(r.pl.num||'none')+'</td><td class="n">'+(r.a||'none')+'</td><td class="'+(/^(Seen|Correct)/.test(r.res)?'':'miss')+'">'+r.res+'</td></tr>').join('');
   for(const c of $('tb').querySelectorAll('canvas'))paint(c,plates[+c.dataset.j]);
-  summary=title+'\n'+BARS.map(([k,n])=>n+': '+tally[k][0]+' of '+tally[k][1]).join('\n')+'\n'+rows.map(r=>'Plate '+(r.j+1)+', '+NAME[r.pl.k]+', '+pct(r.pl)+': shown '+r.pl.num+', said '+(r.a||'none')+' ('+r.res+')').join('\n');
+  summary=title+'\n'+BARS.map(([k,n])=>n+': '+tally[k][0]+' of '+tally[k][1]).join('\n')+'\n'+rows.map(r=>'Plate '+(r.j+1)+', '+NAME[r.pl.k]+', '+pct(r.pl)+': shown '+(r.pl.num||'none')+', said '+(r.a||'none')+' ('+r.res+')').join('\n');
 }
 
 const $=id=>document.getElementById(id);
-const NAME={c:'Control',p:'Red-green (L)',d:'Red-green (M)',t:'Blue-yellow',x:'Split'};
-const N=14,RM=matchMedia('(prefers-reduced-motion:reduce)');
+const NAME={c:'Control',p:'Red-green (L)',d:'Red-green (M)',t:'Blue-yellow',x:'Split',b:'Blank'};
+const N=15,RM=matchMedia('(prefers-reduced-motion:reduce)');
 let st,plates,entry=[],fresh=[],active=null,summary='';
 const go=el=>requestAnimationFrame(()=>el.scrollIntoView({behavior:RM.matches?'auto':'smooth',block:'start'}));
 const ex={k:'c',c:0,num:'74',seed:777};
-const demo={k:'x',c:.5,a:'5',b:'8',num:'58',seed:424242};
+const demo={k:'x',c:.41,a:'5',b:'7',num:'57',seed:424242};
 
 const stepHTML=j=>'<section class="step pl" id="p'+j+'" data-j="'+j+'" aria-label="Plate '+(j+1)+' of '+N+'"><div class="in">'+
   '<div class="plate"><canvas role="img" aria-label="Dot plate '+(j+1)+'"></canvas></div>'+
@@ -307,7 +354,7 @@ const stepHTML=j=>'<section class="step pl" id="p'+j+'" data-j="'+j+'" aria-labe
 const near=new Set();
 function paint(c,pl,sim){const w=c.clientWidth;if(!w||c.dataset.w==w)return;draw(c,pl,sim);c.dataset.w=w}
 const lazyIO=new IntersectionObserver(es=>{for(const e of es){const j=+e.target.dataset.j;if(e.isIntersecting){near.add(j);paint(e.target.querySelector('canvas'),plates[j])}else near.delete(j)}},{rootMargin:'120% 0px'});
-const activeIO=new IntersectionObserver(es=>{for(const e of es){const on=e.isIntersecting&&e.intersectionRatio>=.55;e.target.classList.toggle('on',on);if(on)active=e.target.dataset.j!=null?+e.target.dataset.j:e.target.id}},{threshold:[0,.55,.8]});
+const activeIO=new IntersectionObserver(es=>{for(const e of es){const on=e.isIntersecting&&e.intersectionRatio>=.45;e.target.classList.toggle('on',on);if(on)active=e.target.dataset.j!=null?+e.target.dataset.j:e.target.id}},{threshold:[0,.45,.75]});
 activeIO.observe($('intro'));activeIO.observe($('res'));activeIO.observe($('how'));
 
 function start(saved){
@@ -355,7 +402,7 @@ function answer(j,a){
   go(st.i>=N&&(!first||j===N-1)?$('res'):$('p'+(j+1)));
 }
 
-$('sims').innerHTML=[['n','Normal colour vision','sees 58'],['p','Protanopia','sees only 8'],['d','Deuteranopia','sees only 5']].map(([s,n,t])=>'<figure><div class="plate"><canvas data-s="'+s+'" role="img" aria-label="Plate 58 as seen with '+n.toLowerCase()+'"></canvas></div><figcaption>'+n+'<span>'+t+'</span></figcaption></figure>').join('');
+$('sims').innerHTML=[['n','Normal colour vision','sees 57'],['p','Protanopia','sees only 7'],['d','Deuteranopia','sees only 5']].map(([s,n,t])=>'<figure><div class="plate"><canvas data-s="'+s+'" role="img" aria-label="Plate 57 as seen with '+n.toLowerCase()+'"></canvas></div><figcaption>'+n+'<span>'+t+'</span></figcaption></figure>').join('');
 const drawSims=()=>{if($('how').hidden)return;for(const c of $('sims').querySelectorAll('canvas'))paint(c,demo,c.dataset.s)};
 
 $('steps').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;key(+b.closest('.pl').dataset.j,b.dataset.k)});
